@@ -4,6 +4,7 @@ import { getDb } from '@pb/db';
 import { sql } from 'drizzle-orm';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { cache } from 'react';
 import { authMode, devAuthSecret } from './env';
 import { createSupabaseServerClient } from './supabase';
@@ -17,6 +18,9 @@ export type AuthResult = { ok: true } | { ok: false; message: string; info?: boo
 
 /** The signed-in user, verified server-side. Cached per request. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Per-request by definition: never evaluate at build time (prerender), where auth env such as
+  // PB_AUTH_MODE may be absent and `authMode()` would throw and fail the whole build.
+  await connection();
   if (authMode() === 'supabase') {
     const supabase = await createSupabaseServerClient();
     const { data } = await supabase.auth.getUser();
